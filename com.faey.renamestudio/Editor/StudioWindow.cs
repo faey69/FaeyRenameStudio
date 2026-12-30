@@ -71,7 +71,6 @@ namespace Faey.RenameStudio
         const int PageSize = PreviewPage.Size;
         int page;
         List<RenameEngine.Change> lastBatch;
-        string undoLabel, undoneAction;
         bool restored, restoreRejected;
         bool dirty = true, hovered, stale, duplicates;
 
@@ -79,13 +78,13 @@ namespace Faey.RenameStudio
         {
             minSize = new Vector2(460, 420);
             wantsMouseEnterLeaveWindow = true;
-            Undo.undoRedoEvent += OnUndoRedo;
+            Undo.undoRedoPerformed += OnUndoRedo;
             EditorApplication.hierarchyChanged += Invalidate;
         }
 
         void OnDisable()
         {
-            Undo.undoRedoEvent -= OnUndoRedo;
+            Undo.undoRedoPerformed -= OnUndoRedo;
             EditorApplication.hierarchyChanged -= Invalidate;
         }
 
@@ -98,7 +97,6 @@ namespace Faey.RenameStudio
             page = 0;
             lastBatch = null;
             restored = restoreRejected = false;
-            undoneAction = null;
             stale = false;
             Invalidate();
         }
@@ -106,7 +104,7 @@ namespace Faey.RenameStudio
         internal void ApplyBatch(List<RenameEngine.Change> changes)
         {
             Edited();
-            stale = !engine.Apply(changes, out undoLabel);
+            stale = !engine.Apply(changes);
             if (!stale) lastBatch = changes;
         }
 
@@ -117,7 +115,7 @@ namespace Faey.RenameStudio
             Invalidate();
         }
 
-        void OnUndoRedo(in UndoRedoInfo info)
+        void OnUndoRedo()
         {
             // An unrelated Undo can run before the rename. Check the actual names
             // once per event without advancing Unity's history on the user's behalf.
@@ -137,7 +135,6 @@ namespace Faey.RenameStudio
             if (!allBefore && !allAfter) { Edited(); return; }
             restored = allBefore;
             restoreRejected = false;
-            undoneAction = allAfter && !info.isRedo ? info.undoName ?? "" : null;
             Invalidate();
         }
 
@@ -145,11 +142,7 @@ namespace Faey.RenameStudio
         {
             if (lastBatch == null) return null;
             if (restoreRejected) return Text("rename.restoreRejected");
-            if (restored) return Format("rename.restored", lastBatch.Count);
-            if (undoneAction == "") return Format("rename.unnamedUndo", undoLabel);
-            if (undoneAction != null)
-                return Format("rename.stillApplied", undoneAction, undoLabel);
-            return Format("rename.done", lastBatch.Count, undoLabel);
+            return Format(restored ? "rename.restored" : "rename.done", lastBatch.Count);
         }
 
         static void Heading(string label)

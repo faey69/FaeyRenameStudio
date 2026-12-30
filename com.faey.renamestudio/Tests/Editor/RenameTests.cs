@@ -279,7 +279,8 @@ namespace Faey.RenameStudio.Tests
                 window.engine.targets.Add(root);
                 window.engine.suffix = "_A";
                 window.ApplyBatch(window.engine.Preview());
-                StringAssert.Contains("Rename GameObjects", window.Notice());
+                const string notice = "Renamed 3. Undo until the original names are back.";
+                Assert.AreEqual(notice, window.Notice());
 
                 Undo.SetCurrentGroupName("Record Modification");
                 Undo.RecordObject(root.transform, "Record Modification");
@@ -289,18 +290,17 @@ namespace Faey.RenameStudio.Tests
                 Undo.PerformUndo();
                 Assert.AreEqual(Vector3.zero, root.transform.localPosition);
                 Assert.AreEqual("hair_A", child.name);
-                StringAssert.Contains("Record Modification", window.Notice());
+                Assert.AreEqual(notice, window.Notice());
                 using (new L10n.Scope(2))
                 {
-                    StringAssert.Contains("Rename GameObjects", window.Notice());
-                    StringAssert.Contains("変更されたまま", window.Notice());
+                    Assert.AreEqual("3 件の名前を変更しました。元の名前に戻るまで「元に戻す」を繰り返してください。", window.Notice());
                 }
                 Undo.PerformUndo();
                 Assert.AreEqual("hair", child.name);
                 StringAssert.Contains("Restored 3", window.Notice());
                 Undo.PerformRedo();
                 Assert.AreEqual("hair_A", child.name);
-                StringAssert.Contains("Rename GameObjects", window.Notice());
+                Assert.AreEqual(notice, window.Notice());
             }
             finally { Object.DestroyImmediate(window); }
         }
