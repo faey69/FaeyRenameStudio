@@ -1,6 +1,6 @@
 {
   "name": "com.faey.renamestudio",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "displayName": "Faey Rename Studio",
   "description": "Preview and batch rename GameObjects in Unity hierarchies.",
   "unity": "2022.3",

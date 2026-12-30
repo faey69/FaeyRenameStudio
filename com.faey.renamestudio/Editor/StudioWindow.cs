@@ -173,7 +173,7 @@ namespace Faey.RenameStudio
             {
                 GUILayout.Label("FAEY    /    Rename Studio", EditorStyles.boldLabel);
                 GUILayout.FlexibleSpace();
-                GUILayout.Label("0.1.0", EditorStyles.miniLabel);
+                GUILayout.Label("1.0.0", EditorStyles.miniLabel);
                 Selector();
             }
             using (var view = new EditorGUILayout.ScrollViewScope(scroll))
