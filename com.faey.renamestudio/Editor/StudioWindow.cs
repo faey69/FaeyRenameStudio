@@ -5,17 +5,70 @@ using static Faey.RenameStudio.L10n;
 
 namespace Faey.RenameStudio
 {
+    // The page can include unchanged ancestors. Only the original change list goes to Apply.
+    internal sealed class PreviewPage
+    {
+        internal const int Size = 30;
+        internal readonly List<(GameObject obj, string before, string after, bool duplicate, int depth, int target)> lines = new();
+        readonly Dictionary<Transform, int> numbers = new();
+        readonly Dictionary<Transform, int> depths = new();
+        readonly List<Transform> path = new();
+
+        internal void Build(RenameEngine engine, List<RenameEngine.Change> changes, int page)
+        {
+            lines.Clear();
+            numbers.Clear();
+            depths.Clear();
+            for (int i = 0; i < engine.targets.Count; i++)
+                if (engine.targets[i]) numbers[engine.targets[i].transform] = i + 1;
+
+            int end = Mathf.Min(changes.Count, (page + 1) * Size);
+            for (int i = page * Size; i < end; i++)
+            {
+                var change = changes[i];
+                if (!change.obj) continue;
+                var item = change.obj.transform;
+                path.Clear();
+                int depth = 0, top = 0;
+                // Walk only as far as the nearest visible parent. When a page starts
+                // mid-branch, repeat the path from the outermost selected target.
+                for (var node = item; node; node = node.parent)
+                {
+                    if (depths.TryGetValue(node, out int existing))
+                    {
+                        depth = existing + 1;
+                        top = path.Count - 1;
+                        break;
+                    }
+                    path.Add(node);
+                    if (!engine.descendants) break;
+                    if (numbers.ContainsKey(node)) top = path.Count - 1;
+                }
+                for (int j = top; j >= 0; j--)
+                {
+                    var node = path[j];
+                    numbers.TryGetValue(node, out int number);
+                    depths[node] = depth;
+                    lines.Add((node.gameObject, j == 0 ? change.before : node.name,
+                        j == 0 ? change.after : null, j == 0 && change.duplicate, depth++, number));
+                }
+            }
+        }
+    }
+
     internal sealed class StudioWindow : EditorWindow
     {
         [MenuItem("Tools/Faey/Rename Studio")]
         static void Open() => GetWindow<StudioWindow>("Faey Rename Studio");
 
-        readonly RenameEngine engine = new();
+        internal readonly RenameEngine engine = new();
         readonly L10n.Window language = new();
         readonly string[] modes = new string[3];
         List<RenameEngine.Change> rows = new();
         Vector2 scroll;
-        const int PageSize = 30;
+        readonly PreviewPage preview = new();
+        GUIStyle boldName;
+        const int PageSize = PreviewPage.Size;
         int page, applied;
         bool dirty = true, hovered, stale, duplicates;
 
@@ -64,6 +117,7 @@ namespace Faey.RenameStudio
                 rows = engine.Preview();
                 duplicates = rows.Exists(row => row.duplicate);
                 page = Mathf.Min(page, Mathf.Max(0, rows.Count - 1) / PageSize);
+                preview.Build(engine, rows, page);
                 dirty = false;
             }
 
@@ -88,6 +142,7 @@ namespace Faey.RenameStudio
                 for (int i = 0; i < engine.targets.Count; i++)
                 {
                     using var line = new EditorGUILayout.HorizontalScope();
+                    GUILayout.Label($"#{i + 1}", EditorStyles.boldLabel, GUILayout.Width(42));
                     var obj = engine.targets[i];
                     var value = (GameObject)EditorGUILayout.ObjectField(obj, typeof(GameObject), true);
                     if (GUILayout.Button(Text("rename.remove"), GUILayout.Width(85)) || !value)
@@ -142,24 +197,46 @@ namespace Faey.RenameStudio
             if (rows.Count > PageSize)
             {
                 int last = (rows.Count - 1) / PageSize;
+                int previous = page;
                 using var nav = new EditorGUILayout.HorizontalScope();
                 using (new EditorGUI.DisabledScope(page == 0))
                     if (GUILayout.Button(Text("rename.previous"))) page--;
                 GUILayout.Label($"{page + 1} / {last + 1}", EditorStyles.centeredGreyMiniLabel);
                 using (new EditorGUI.DisabledScope(page == last))
                     if (GUILayout.Button(Text("rename.next"))) page++;
+                if (previous != page) preview.Build(engine, rows, page);
             }
-            for (int i = page * PageSize; i < Mathf.Min(rows.Count, (page + 1) * PageSize); i++)
+            boldName ??= new GUIStyle(EditorStyles.wordWrappedLabel) { fontStyle = FontStyle.Bold };
+            var select = Content("rename.select");
+            foreach (var row in preview.lines)
             {
-                var row = rows[i];
+                if (row.depth == 0) GUILayout.Space(7);
                 using var line = new EditorGUILayout.HorizontalScope(EditorStyles.helpBox);
-                if (GUILayout.Button(row.duplicate ? "!" : "•", GUILayout.Width(24)))
+                using var disabled = new EditorGUI.DisabledScope(!row.obj);
+                float indent = Mathf.Min(row.depth * 13, position.width * .18f);
+                GUILayout.Space(indent);
+                if (GUILayout.Button(row.duplicate ? "!" : row.depth == 0 ? "•" : "↳", GUILayout.Width(24)))
                     EditorGUIUtility.PingObject(row.obj);
-                EditorGUILayout.LabelField(row.before, EditorStyles.wordWrappedLabel);
-                GUILayout.Label("→", GUILayout.Width(18));
-                EditorGUILayout.LabelField(row.after.Length == 0 ? Text("rename.blank") : row.after,
-                    EditorStyles.wordWrappedLabel);
+                var style = row.target > 0 ? boldName : EditorStyles.wordWrappedLabel;
+                var before = row.before.Length == 0 ? Text("rename.blank") : row.before;
+                var name = row.target > 0 ? $"#{row.target}  {before}" : before;
+                if (row.after == null) GUILayout.Label(name, style, GUILayout.ExpandWidth(true));
+                else
+                {
+                    GUILayout.Label(name, style, GUILayout.Width((position.width - 150) * .55f - indent));
+                    GUILayout.Label("→", GUILayout.Width(18));
+                    GUILayout.Label(row.after.Length == 0 ? Text("rename.blank") : row.after,
+                        style, GUILayout.ExpandWidth(true));
+                }
+                if (GUILayout.Button(select, GUILayout.Width(62))) SelectObject(row.obj);
             }
+        }
+
+        internal static void SelectObject(GameObject obj)
+        {
+            if (!obj) return;
+            Selection.activeGameObject = obj;
+            EditorGUIUtility.PingObject(obj);
         }
 
         void Drop()

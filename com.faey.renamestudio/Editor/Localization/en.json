@@ -1,6 +1,8 @@
 {
   "entries": [
     {"key":"rename.targets","value":"Targets"},
+    {"key":"rename.select","value":"Select"},
+    {"key":"rename.select.tooltip","value":"Select and highlight this GameObject in the Hierarchy. Your rename targets stay the same."},
     {"key":"rename.add","value":"Add GameObject"},
     {"key":"rename.remove","value":"Remove"},
     {"key":"rename.include","value":"Include target objects"},

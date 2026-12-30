@@ -34,6 +34,7 @@ namespace Faey.RenameStudio
         readonly Dictionary<GameObject, int> indices = new();
         readonly List<Transform> hierarchy = new();
         readonly HashSet<GameObject> seen = new();
+        readonly HashSet<Transform> selected = new();
         readonly HashSet<Transform> parents = new();
         readonly HashSet<UnityEngine.SceneManagement.Scene> scenes = new();
         readonly HashSet<string> names = new();
@@ -52,9 +53,13 @@ namespace Faey.RenameStudio
             indices.Clear();
             parents.Clear();
             scenes.Clear();
+            selected.Clear();
+            if (descendants && targets.Count > 1)
+                foreach (var target in targets)
+                    if (Valid(target)) selected.Add(target.transform);
             foreach (var target in targets)
             {
-                if (!Valid(target) || seen.Contains(target)) continue;
+                if (!Valid(target) || seen.Contains(target) || CoveredByAncestor(target)) continue;
                 if (includeTargets) Visit(target);
                 if (!descendants) continue;
                 target.GetComponentsInChildren(inactive, hierarchy);
@@ -77,6 +82,15 @@ namespace Faey.RenameStudio
                 MarkDuplicates();
             }
             return changes;
+
+            // Traverse overlapping targets in hierarchy order even when a child was added first.
+            bool CoveredByAncestor(GameObject target)
+            {
+                if (selected.Count < 2) return false;
+                for (var parent = target.transform.parent; parent; parent = parent.parent)
+                    if (selected.Contains(parent)) return true;
+                return false;
+            }
 
             void Visit(GameObject obj)
             {

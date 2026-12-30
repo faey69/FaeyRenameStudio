@@ -134,6 +134,83 @@ namespace Faey.RenameStudio.Tests
         }
 
         [Test]
+        public void NestedTargetsKeepTheirNumbersAndAppearOnceInHierarchyOrder()
+        {
+            engine.targets.Insert(0, child);
+            var page = new PreviewPage();
+            var rows = engine.Preview();
+            page.Build(engine, rows, 0);
+            CollectionAssert.AreEqual(new[] { root, child, leaf }, page.lines.Select(x => x.obj));
+            CollectionAssert.AreEqual(new[] { 2, 1, 0 }, page.lines.Select(x => x.target));
+            CollectionAssert.AreEqual(new[] { 0, 1, 2 }, page.lines.Select(x => x.depth));
+            engine.descendants = false;
+            page.Build(engine, engine.Preview(), 0);
+            CollectionAssert.AreEqual(new[] { 0, 0 }, page.lines.Select(x => x.depth));
+        }
+
+        [Test]
+        public void UnchangedParentsAreContextAndSelectUsesExactObject()
+        {
+            var other = new GameObject(leaf.name);
+            other.transform.SetParent(root.transform);
+            engine.mode = Mode.Replace;
+            engine.find = "前";
+            var page = new PreviewPage();
+            var changes = engine.Preview();
+            page.Build(engine, changes, 0);
+            CollectionAssert.AreEqual(new[] { root, child, leaf, other }, page.lines.Select(x => x.obj));
+            CollectionAssert.AreEqual(new[] { 0, 1, 2, 1 }, page.lines.Select(x => x.depth));
+            Assert.AreEqual(2, page.lines.Count(x => x.after == null));
+            Assert.AreEqual(2, changes.Count);
+            var saved = Selection.objects;
+            try
+            {
+                StudioWindow.SelectObject(page.lines[2].obj);
+                Assert.AreSame(leaf, Selection.activeGameObject);
+                StudioWindow.SelectObject(page.lines[3].obj);
+                Assert.AreSame(other, Selection.activeGameObject);
+                Assert.AreSame(root, engine.targets.Single());
+                Assert.AreEqual("Hair_前", other.name);
+            }
+            finally { Selection.objects = saved; }
+        }
+
+        [Test]
+        public void PreviewFiveHundredChangesAcrossTwoTargets()
+        {
+            engine.targets.Clear();
+            engine.includeTargets = false;
+            for (int group = 0; group < 2; group++)
+            {
+                var target = new GameObject("Group");
+                target.transform.SetParent(root.transform);
+                engine.targets.Add(target);
+                for (int i = 0; i < 250; i++)
+                    new GameObject($"Part {i}").transform.SetParent(target.transform);
+            }
+            var changes = engine.Preview();
+            var page = new PreviewPage();
+            Assert.AreEqual(500, changes.Count);
+            for (int i = 0; i * PreviewPage.Size < changes.Count; i++)
+            {
+                page.Build(engine, changes, i);
+                Assert.IsTrue(page.lines[0].target > 0);
+                CollectionAssert.AreEqual(changes.Skip(i * PreviewPage.Size).Take(PreviewPage.Size).Select(x => x.obj),
+                    page.lines.Where(x => x.after != null).Select(x => x.obj));
+                Assert.LessOrEqual(page.lines.Count, PreviewPage.Size + 2);
+            }
+
+            const int runs = 100;
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            for (int i = 0; i < runs; i++) changes = engine.Preview();
+            double previewMs = timer.Elapsed.TotalMilliseconds / runs;
+            timer.Restart();
+            for (int i = 0; i < runs; i++) page.Build(engine, changes, i % 17);
+            double pageMs = timer.Elapsed.TotalMilliseconds / runs;
+            Debug.Log($"500 objects, mean over {runs} runs: preview {previewMs:F3} ms, page data {pageMs:F3} ms.");
+        }
+
+        [Test]
         public void LargeHierarchy()
         {
             for (int i = 0; i < 2000; i++)
@@ -158,6 +235,11 @@ namespace Faey.RenameStudio.Tests
                     if (type == null) continue;
                     var window = (EditorWindow)ScriptableObject.CreateInstance(type);
                     windows.Add(window);
+                    if (window is StudioWindow rename)
+                    {
+                        rename.engine.targets.Add(root);
+                        rename.engine.suffix = "_A";
+                    }
                     window.ShowUtility();
                     window.position = new Rect(100, 100, 460, 420);
                 }

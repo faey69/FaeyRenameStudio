@@ -1,6 +1,8 @@
 {
   "entries": [
     {"key":"rename.targets","value":"対象"},
+    {"key":"rename.select","value":"選択"},
+    {"key":"rename.select.tooltip","value":"ヒエラルキーでこのゲームオブジェクトを選択して強調表示します。名前の変更対象は変わりません。"},
     {"key":"rename.add","value":"ゲームオブジェクトを追加"},
     {"key":"rename.remove","value":"取り除く"},
     {"key":"rename.include","value":"対象自身を含める"},
