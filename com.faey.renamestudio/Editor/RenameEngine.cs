@@ -138,31 +138,53 @@ namespace Faey.RenameStudio
             if (EditorApplication.isPlayingOrWillChangePlaymode || displayed.Count == 0) return false;
             var fresh = Preview();
             if (fresh.Count != displayed.Count) return false;
-            var objects = new Object[fresh.Count];
             for (int i = 0; i < fresh.Count; i++)
             {
                 var row = fresh[i];
                 var prior = displayed[i];
                 if (row.obj != prior.obj || row.before != prior.before ||
                     row.after != prior.after || row.duplicate != prior.duplicate) return false;
-                objects[i] = row.obj;
             }
 
+            undoLabel = L10n.Text("rename.undo");
+            WriteNames(fresh, undoLabel, false);
+            return true;
+        }
+
+        // This is a new edit, not a rewind of the global Undo stack. Validate the
+        // entire batch first so later manual renames cannot be overwritten.
+        internal static bool Restore(List<Change> batch)
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode || batch == null || batch.Count == 0)
+                return false;
+            foreach (var row in batch)
+                if (!Valid(row.obj) || row.obj.name != row.after) return false;
+            WriteNames(batch, L10n.Text("rename.restore"), true);
+            return true;
+        }
+
+        static void WriteNames(List<Change> batch, string label, bool restore)
+        {
             Undo.IncrementCurrentGroup();
             int group = Undo.GetCurrentGroup();
-            undoLabel = L10n.Text("rename.undo");
-            Undo.SetCurrentGroupName(undoLabel);
-            Undo.RecordObjects(objects, undoLabel);
-            foreach (var row in fresh)
+            Undo.SetCurrentGroupName(label);
+            try
             {
-                row.obj.name = row.after;
-                if (PrefabUtility.IsPartOfPrefabInstance(row.obj))
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(row.obj);
+                foreach (var row in batch)
+                {
+                    // Let Unity record the name and its prefab override in the same
+                    // serialized edit. Do not separately record the whole instance.
+                    using var serialized = new SerializedObject(row.obj);
+                    using var name = serialized.FindProperty("m_Name");
+                    name.stringValue = restore ? row.before : row.after;
+                    serialized.ApplyModifiedProperties();
+                }
+                Undo.CollapseUndoOperations(group);
             }
-            Undo.FlushUndoRecordObjects();
-            Undo.CollapseUndoOperations(group);
-            Undo.IncrementCurrentGroup();
-            return true;
+            finally
+            {
+                Undo.IncrementCurrentGroup();
+            }
         }
     }
 }

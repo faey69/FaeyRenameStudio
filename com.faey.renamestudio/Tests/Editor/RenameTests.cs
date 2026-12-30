@@ -120,6 +120,64 @@ namespace Faey.RenameStudio.Tests
         }
 
         [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator NestedPrefabBatchesKeepOverridesAndSeparateUndoSteps()
+        {
+            var innerPath = AssetDatabase.GenerateUniqueAssetPath("Assets/RenameInner.prefab");
+            var outerPath = AssetDatabase.GenerateUniqueAssetPath("Assets/RenameOuter.prefab");
+            var container = new GameObject("Outfit");
+            GameObject instance = null;
+            string lastAction = null;
+            void Observe(in UndoRedoInfo info) => lastAction = info.undoName;
+            try
+            {
+                var inner = PrefabUtility.SaveAsPrefabAsset(root, innerPath);
+                var nested = (GameObject)PrefabUtility.InstantiatePrefab(inner);
+                nested.transform.SetParent(container.transform);
+                var outer = PrefabUtility.SaveAsPrefabAsset(container, outerPath);
+                instance = (GameObject)PrefabUtility.InstantiatePrefab(outer);
+                var part = instance.transform.GetChild(0).GetChild(0).gameObject;
+                part.name = "Custom";
+                part.transform.localPosition = Vector3.up;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(part);
+                PrefabUtility.RecordPrefabInstancePropertyModifications(part.transform);
+                engine.targets.Clear();
+                engine.targets.Add(instance);
+                yield return null;
+
+                Undo.undoRedoEvent += Observe;
+                Assert.IsTrue(engine.Apply(engine.Preview(), out string label));
+                yield return null;
+                Assert.AreEqual("Custom_A", part.name);
+                engine.suffix = "_B";
+                Assert.IsTrue(engine.Apply(engine.Preview()));
+                yield return null;
+                Assert.AreEqual("Custom_A_B", part.name);
+                Undo.PerformUndo();
+                yield return null;
+                Assert.AreEqual(label, lastAction);
+                Assert.AreEqual("Custom_A", part.name);
+                Assert.AreEqual("Hair_前_A", part.transform.GetChild(0).name);
+                Undo.PerformUndo();
+                yield return null;
+                Assert.AreEqual("Custom", part.name);
+                Assert.AreEqual("Hair_前", part.transform.GetChild(0).name);
+                Assert.AreEqual(Vector3.up, part.transform.localPosition);
+                Assert.AreEqual("hair", inner.transform.GetChild(0).name);
+                Assert.AreEqual("hair", outer.transform.GetChild(0).GetChild(0).name);
+                Assert.IsTrue(PrefabUtility.GetPropertyModifications(instance)
+                    .Any(p => p.propertyPath == "m_Name" && p.value == "Custom"));
+            }
+            finally
+            {
+                Undo.undoRedoEvent -= Observe;
+                if (instance) Object.DestroyImmediate(instance);
+                Object.DestroyImmediate(container);
+                AssetDatabase.DeleteAsset(outerPath);
+                AssetDatabase.DeleteAsset(innerPath);
+            }
+        }
+
+        [UnityEngine.TestTools.UnityTest]
         public System.Collections.IEnumerator OneUndoRestoresLargePrefabAfterEditorUpdates()
         {
             var path = AssetDatabase.GenerateUniqueAssetPath("Assets/RenameBatchFixture.prefab");
@@ -154,8 +212,9 @@ namespace Faey.RenameStudio.Tests
                     Undo.PerformRedo();
                     yield return null;
                     Assert.IsTrue(rows.All(r => r.obj.name == r.after));
-                    Undo.PerformUndo();
+                    Assert.IsTrue(RenameEngine.Restore(rows));
                     yield return null;
+                    CollectionAssert.AreEqual(before, objects.Select(o => o.name), mode.ToString());
                 }
             }
             finally
@@ -163,6 +222,51 @@ namespace Faey.RenameStudio.Tests
                 if (instance) Object.DestroyImmediate(instance);
                 AssetDatabase.DeleteAsset(path);
             }
+        }
+
+        [Test]
+        public void RestoreNamesPreservesInterveningEditAndIsItselfUndoable()
+        {
+            var window = ScriptableObject.CreateInstance<StudioWindow>();
+            try
+            {
+                using var english = new L10n.Scope(1);
+                window.engine.targets.Add(root);
+                window.engine.suffix = "_A";
+                window.ApplyBatch(window.engine.Preview());
+                Undo.RecordObject(root.transform, "Record Modification");
+                root.transform.localPosition = Vector3.right;
+                Undo.FlushUndoRecordObjects();
+                Undo.IncrementCurrentGroup();
+
+                window.RestoreBatch();
+                Assert.AreEqual("Hair_Hair_", root.name);
+                Assert.AreEqual("hair", child.name);
+                Assert.AreEqual("Hair_前", leaf.name);
+                Assert.AreEqual(Vector3.right, root.transform.localPosition);
+                StringAssert.Contains("Restored 3", window.Notice());
+                Undo.PerformUndo();
+                Assert.AreEqual("hair_A", child.name);
+                Assert.AreEqual(Vector3.right, root.transform.localPosition);
+                Undo.PerformRedo();
+                Assert.AreEqual("hair", child.name);
+                Assert.AreEqual(Vector3.right, root.transform.localPosition);
+            }
+            finally { Object.DestroyImmediate(window); }
+        }
+
+        [Test]
+        public void RestoreRejectsWholeBatchWhenOneNameChangedOrAnObjectWasDeleted()
+        {
+            var changes = engine.Preview();
+            Assert.IsTrue(engine.Apply(changes));
+            leaf.name = "Manual";
+            Assert.IsFalse(RenameEngine.Restore(changes));
+            Assert.AreEqual("Manual", leaf.name);
+            Assert.AreEqual("hair_A", child.name);
+            Object.DestroyImmediate(leaf);
+            Assert.IsFalse(RenameEngine.Restore(changes));
+            Assert.AreEqual("Hair_Hair__A", root.name);
         }
 
         [Test]
@@ -177,15 +281,15 @@ namespace Faey.RenameStudio.Tests
                 window.ApplyBatch(window.engine.Preview());
                 StringAssert.Contains("Rename GameObjects", window.Notice());
 
-                Undo.SetCurrentGroupName("Move fixture");
-                Undo.RecordObject(root.transform, "Move fixture");
+                Undo.SetCurrentGroupName("Record Modification");
+                Undo.RecordObject(root.transform, "Record Modification");
                 root.transform.localPosition = Vector3.right;
                 Undo.FlushUndoRecordObjects();
                 Undo.IncrementCurrentGroup();
                 Undo.PerformUndo();
                 Assert.AreEqual(Vector3.zero, root.transform.localPosition);
                 Assert.AreEqual("hair_A", child.name);
-                StringAssert.Contains("Move fixture", window.Notice());
+                StringAssert.Contains("Record Modification", window.Notice());
                 using (new L10n.Scope(2))
                 {
                     StringAssert.Contains("Rename GameObjects", window.Notice());
@@ -325,7 +429,8 @@ namespace Faey.RenameStudio.Tests
                     window.ShowUtility();
                     window.position = new Rect(100, 100, 460, 420);
                 }
-                Assert.IsTrue(windows.Any(w => w is StudioWindow));
+                var studio = windows.OfType<StudioWindow>().Single();
+                studio.ApplyBatch(studio.engine.Preview());
                 Debug.Log($"Studio windows tested: {windows.Count}");
                 foreach (int choice in new[] { 1, 2, 0 })
                 {
@@ -334,8 +439,11 @@ namespace Faey.RenameStudio.Tests
                     yield return null;
                     yield return null;
                     Assert.AreEqual(L10n.Resolve(choice, Application.systemLanguage), L10n.IsJapanese);
-                    Assert.AreEqual("Hair_前_A", engine.Preview().Last().after);
+                    Assert.AreEqual("Hair_前_A", leaf.name);
+                    Assert.IsNotNull(studio.Notice());
                 }
+                studio.RestoreBatch();
+                Assert.AreEqual("Hair_前", leaf.name);
             }
             finally
             {

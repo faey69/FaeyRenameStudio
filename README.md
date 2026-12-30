@@ -16,7 +16,9 @@ https://github.com/faey69/FaeyRenameStudio.git?path=/com.faey.renamestudio
 2. Open **Tools → Faey → Rename Studio**. Drag one or more objects from the Hierarchy onto the blue area, or use the object picker.
 3. Choose **Suffix** to append text, **Prefix** to prepend it, or **Replace** to replace every exact, case-sensitive match. An empty replacement removes matches.
 4. Check the preview. Bold numbers match the target list. Children are indented under their parents. Rows without an arrow provide context and don't count toward the changes on that page. **!** warns of a duplicate sibling name. Click **Select** to select the object in Unity, or the marker to highlight it without selecting it.
-5. Choose **Rename** to apply all pages together. To restore the batch, look for **Undo Rename GameObjects** in Unity’s **Edit** menu. If another action is listed first, review it before undoing. The notice confirms when the original names are back.
+5. Choose **Rename** to apply all pages together. To reverse just that batch, click **Restore Names** beside the confirmation before changing your settings. This creates a new, undoable edit and keeps other changes. If a name has changed again or an object is missing or locked, the entire restore is skipped.
+
+You can also use **Edit → Undo Rename GameObjects** when it’s the next action. If Unity lists another action first, **Restore Names** lets you keep that action.
 
 By default, targets and all descendants are included, even inactive objects. Overlapping targets change only once. Selecting a preview row leaves your targets intact.
 
@@ -34,7 +36,9 @@ Unity のパッケージマネージャーの「+」から Git URL での追加�
 
 「!」は同じ階層に同名のオブジェクトができることを示します。プレビューを確認し、「名前を変更」で全ページの変更を適用します。アニメーションやスクリプトからの参照は自動更新されません。
 
-一括で戻すには、Unity の編集メニューの「元に戻す」で「ゲームオブジェクトの名前を変更」を確認してください。別の操作が表示された場合は、戻す前に内容を確認してください。元の名前に戻ると、ウィンドウに確認メッセージが表示されます。
+今回変更した名前だけを戻すには、設定を変更する前に確認メッセージの横にある「名前を元に戻す」を押します。他の変更は保持され、復元操作自体も取り消せます。名前が再度変更された場合や、削除された対象や編集できない対象がある場合は、どの名前も復元されません。
+
+Unity の編集メニューで次に戻す操作が「ゲームオブジェクトの名前を変更」なら、「元に戻す」も使えます。別の操作を取り消したくない場合は「名前を元に戻す」を使ってください。
 
 ## License / ライセンス
 

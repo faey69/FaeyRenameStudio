@@ -72,7 +72,7 @@ namespace Faey.RenameStudio
         int page;
         List<RenameEngine.Change> lastBatch;
         string undoLabel, undoneAction;
-        bool restored;
+        bool restored, restoreRejected;
         bool dirty = true, hovered, stale, duplicates;
 
         void OnEnable()
@@ -97,7 +97,7 @@ namespace Faey.RenameStudio
         {
             page = 0;
             lastBatch = null;
-            restored = false;
+            restored = restoreRejected = false;
             undoneAction = null;
             stale = false;
             Invalidate();
@@ -110,11 +110,18 @@ namespace Faey.RenameStudio
             if (!stale) lastBatch = changes;
         }
 
+        internal void RestoreBatch()
+        {
+            restored = RenameEngine.Restore(lastBatch);
+            restoreRejected = !restored;
+            Invalidate();
+        }
+
         void OnUndoRedo(in UndoRedoInfo info)
         {
             // An unrelated Undo can run before the rename. Check the actual names
             // once per event without advancing Unity's history on the user's behalf.
-            if (lastBatch == null || restored && !info.isRedo)
+            if (lastBatch == null)
             {
                 Edited();
                 return;
@@ -129,6 +136,7 @@ namespace Faey.RenameStudio
             }
             if (!allBefore && !allAfter) { Edited(); return; }
             restored = allBefore;
+            restoreRejected = false;
             undoneAction = allAfter && !info.isRedo ? info.undoName ?? "" : null;
             Invalidate();
         }
@@ -136,6 +144,7 @@ namespace Faey.RenameStudio
         internal string Notice()
         {
             if (lastBatch == null) return null;
+            if (restoreRejected) return Text("rename.restoreRejected");
             if (restored) return Format("rename.restored", lastBatch.Count);
             if (undoneAction == "") return Format("rename.unnamedUndo", undoLabel);
             if (undoneAction != null)
@@ -226,7 +235,17 @@ namespace Faey.RenameStudio
                 else DrawRows();
             }
             var notice = Notice();
-            if (notice != null) EditorGUILayout.HelpBox(notice, MessageType.Info);
+            if (notice != null)
+            {
+                using var status = new EditorGUILayout.HorizontalScope();
+                EditorGUILayout.HelpBox(notice, restoreRejected ? MessageType.Warning : MessageType.Info);
+                if (!restored && !restoreRejected)
+                {
+                    using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode);
+                    if (GUILayout.Button(Content("rename.restore"), GUILayout.Width(116), GUILayout.Height(30)))
+                        RestoreBatch();
+                }
+            }
             using (new EditorGUI.DisabledScope(dirty || rows.Count == 0 || EditorApplication.isPlayingOrWillChangePlaymode))
                 if (GUILayout.Button(Format("rename.apply", rows.Count), GUILayout.Height(30)))
                 {
