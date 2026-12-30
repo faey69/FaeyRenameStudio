@@ -69,20 +69,23 @@ namespace Faey.RenameStudio
         readonly PreviewPage preview = new();
         GUIStyle boldName;
         const int PageSize = PreviewPage.Size;
-        int page, applied;
+        int page;
+        List<RenameEngine.Change> lastBatch;
+        string undoLabel, undoneAction;
+        bool restored;
         bool dirty = true, hovered, stale, duplicates;
 
         void OnEnable()
         {
             minSize = new Vector2(460, 420);
             wantsMouseEnterLeaveWindow = true;
-            Undo.undoRedoPerformed += Edited;
+            Undo.undoRedoEvent += OnUndoRedo;
             EditorApplication.hierarchyChanged += Invalidate;
         }
 
         void OnDisable()
         {
-            Undo.undoRedoPerformed -= Edited;
+            Undo.undoRedoEvent -= OnUndoRedo;
             EditorApplication.hierarchyChanged -= Invalidate;
         }
 
@@ -92,9 +95,52 @@ namespace Faey.RenameStudio
         void OnLostFocus() => hovered = false;
         void Edited()
         {
-            page = applied = 0;
+            page = 0;
+            lastBatch = null;
+            restored = false;
+            undoneAction = null;
             stale = false;
             Invalidate();
+        }
+
+        internal void ApplyBatch(List<RenameEngine.Change> changes)
+        {
+            Edited();
+            stale = !engine.Apply(changes, out undoLabel);
+            if (!stale) lastBatch = changes;
+        }
+
+        void OnUndoRedo(in UndoRedoInfo info)
+        {
+            // An unrelated Undo can run before the rename. Check the actual names
+            // once per event without advancing Unity's history on the user's behalf.
+            if (lastBatch == null || restored && !info.isRedo)
+            {
+                Edited();
+                return;
+            }
+            bool allBefore = true, allAfter = true;
+            foreach (var change in lastBatch)
+            {
+                if (!change.obj) { Edited(); return; }
+                string current = change.obj.name;
+                allBefore &= current == change.before;
+                allAfter &= current == change.after;
+            }
+            if (!allBefore && !allAfter) { Edited(); return; }
+            restored = allBefore;
+            undoneAction = allAfter && !info.isRedo ? info.undoName ?? "" : null;
+            Invalidate();
+        }
+
+        internal string Notice()
+        {
+            if (lastBatch == null) return null;
+            if (restored) return Format("rename.restored", lastBatch.Count);
+            if (undoneAction == "") return Format("rename.unnamedUndo", undoLabel);
+            if (undoneAction != null)
+                return Format("rename.stillApplied", undoneAction, undoLabel);
+            return Format("rename.done", lastBatch.Count, undoLabel);
         }
 
         static void Heading(string label)
@@ -176,17 +222,17 @@ namespace Faey.RenameStudio
 
                 Heading(Format("rename.preview", rows.Count));
                 if (stale) EditorGUILayout.HelpBox(Text("rename.stale"), MessageType.Warning);
-                if (applied > 0) EditorGUILayout.HelpBox(Format("rename.done", applied), MessageType.Info);
                 if (rows.Count == 0) EditorGUILayout.LabelField(Text("rename.empty"), EditorStyles.wordWrappedLabel);
                 else DrawRows();
             }
+            var notice = Notice();
+            if (notice != null) EditorGUILayout.HelpBox(notice, MessageType.Info);
             using (new EditorGUI.DisabledScope(dirty || rows.Count == 0 || EditorApplication.isPlayingOrWillChangePlaymode))
                 if (GUILayout.Button(Format("rename.apply", rows.Count), GUILayout.Height(30)))
                 {
-                    stale = !engine.Apply(rows);
-                    applied = stale ? 0 : rows.Count;
-                    page = 0;
-                    Invalidate();
+                    GUI.FocusControl(null);
+                    EditorGUIUtility.editingTextField = false;
+                    ApplyBatch(rows);
                 }
         }
 

@@ -119,6 +119,88 @@ namespace Faey.RenameStudio.Tests
             }
         }
 
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator OneUndoRestoresLargePrefabAfterEditorUpdates()
+        {
+            var path = AssetDatabase.GenerateUniqueAssetPath("Assets/RenameBatchFixture.prefab");
+            GameObject instance = null;
+            try
+            {
+                for (int i = 0; i < 519; i++)
+                    new GameObject($"Hair_{i}").transform.SetParent(root.transform);
+                var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+                instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                var objects = instance.GetComponentsInChildren<Transform>(true);
+                Assert.AreEqual(522, objects.Length);
+                engine.targets.Clear();
+                engine.targets.Add(instance);
+                engine.prefix = "X_";
+                engine.find = "Hair_";
+                engine.replacement = "Fringe_";
+                yield return null;
+                foreach (var mode in new[] { Mode.Prefix, Mode.Suffix, Mode.Replace })
+                {
+                    engine.mode = mode;
+                    var before = objects.Select(o => o.name).ToArray();
+                    var rows = engine.Preview();
+                    Assert.Greater(rows.Count, 500);
+                    Assert.IsTrue(engine.Apply(rows));
+                    yield return null;
+                    yield return null;
+                    Assert.IsTrue(rows.All(r => r.obj.name == r.after));
+                    Undo.PerformUndo();
+                    yield return null;
+                    CollectionAssert.AreEqual(before, objects.Select(o => o.name), mode.ToString());
+                    Undo.PerformRedo();
+                    yield return null;
+                    Assert.IsTrue(rows.All(r => r.obj.name == r.after));
+                    Undo.PerformUndo();
+                    yield return null;
+                }
+            }
+            finally
+            {
+                if (instance) Object.DestroyImmediate(instance);
+                AssetDatabase.DeleteAsset(path);
+            }
+        }
+
+        [Test]
+        public void NoticeDistinguishesAnotherUndoFromRestoringNames()
+        {
+            var window = ScriptableObject.CreateInstance<StudioWindow>();
+            try
+            {
+                using var english = new L10n.Scope(1);
+                window.engine.targets.Add(root);
+                window.engine.suffix = "_A";
+                window.ApplyBatch(window.engine.Preview());
+                StringAssert.Contains("Rename GameObjects", window.Notice());
+
+                Undo.SetCurrentGroupName("Move fixture");
+                Undo.RecordObject(root.transform, "Move fixture");
+                root.transform.localPosition = Vector3.right;
+                Undo.FlushUndoRecordObjects();
+                Undo.IncrementCurrentGroup();
+                Undo.PerformUndo();
+                Assert.AreEqual(Vector3.zero, root.transform.localPosition);
+                Assert.AreEqual("hair_A", child.name);
+                StringAssert.Contains("Move fixture", window.Notice());
+                using (new L10n.Scope(2))
+                {
+                    StringAssert.Contains("Rename GameObjects", window.Notice());
+                    StringAssert.Contains("変更されたまま", window.Notice());
+                }
+                Undo.PerformUndo();
+                Assert.AreEqual("hair", child.name);
+                StringAssert.Contains("Restored 3", window.Notice());
+                Undo.PerformRedo();
+                Assert.AreEqual("hair_A", child.name);
+                StringAssert.Contains("Rename GameObjects", window.Notice());
+            }
+            finally { Object.DestroyImmediate(window); }
+        }
+
         [Test]
         public void CatalogsAndLanguageSwitch()
         {

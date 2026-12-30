@@ -16,7 +16,7 @@ https://github.com/faey69/FaeyRenameStudio.git?path=/com.faey.renamestudio
 2. Open **Tools → Faey → Rename Studio**. Drag one or more objects from the Hierarchy onto the blue area, or use the object picker.
 3. Choose **Suffix** to append text, **Prefix** to prepend it, or **Replace** to replace every exact, case-sensitive match. An empty replacement removes matches.
 4. Check the preview. Bold numbers match the target list. Children are indented under their parents. Rows without an arrow provide context and don't count toward the changes on that page. **!** warns of a duplicate sibling name. Click **Select** to select the object in Unity, or the marker to highlight it without selecting it.
-5. Choose **Rename** to apply all pages together. Use Unity Undo to restore the previous names in one step.
+5. Choose **Rename** to apply all pages together. To restore the batch, look for **Undo Rename GameObjects** in Unity’s **Edit** menu. If another action is listed first, review it before undoing. The notice confirms when the original names are back.
 
 By default, targets and all descendants are included, even inactive objects. Overlapping targets change only once. Selecting a preview row leaves your targets intact.
 
@@ -32,7 +32,9 @@ Unity のパッケージマネージャーの「+」から Git URL での追加�
 
 プレビューでは対象の番号と名前を太字で表示し、子を一段下げて表示します。矢印のない行は階層を示すためのもので、そのページの変更件数には含まれません。「選択」でヒエラルキーの該当オブジェクトを選択できます。名前の変更対象は変わりません。
 
-「!」は同じ階層に同名のオブジェクトができることを示します。プレビューを確認し、「名前を変更」で全ページの変更を適用します。Unity の「元に戻す」で一括して復元できます。アニメーションやスクリプトからの参照は自動更新されません。
+「!」は同じ階層に同名のオブジェクトができることを示します。プレビューを確認し、「名前を変更」で全ページの変更を適用します。アニメーションやスクリプトからの参照は自動更新されません。
+
+一括で戻すには、Unity の編集メニューの「元に戻す」で「ゲームオブジェクトの名前を変更」を確認してください。別の操作が表示された場合は、戻す前に内容を確認してください。元の名前に戻ると、ウィンドウに確認メッセージが表示されます。
 
 ## License / ライセンス
 

@@ -130,8 +130,11 @@ namespace Faey.RenameStudio
             }
         }
 
-        internal bool Apply(List<Change> displayed)
+        internal bool Apply(List<Change> displayed) => Apply(displayed, out _);
+
+        internal bool Apply(List<Change> displayed, out string undoLabel)
         {
+            undoLabel = null;
             if (EditorApplication.isPlayingOrWillChangePlaymode || displayed.Count == 0) return false;
             var fresh = Preview();
             if (fresh.Count != displayed.Count) return false;
@@ -147,7 +150,9 @@ namespace Faey.RenameStudio
 
             Undo.IncrementCurrentGroup();
             int group = Undo.GetCurrentGroup();
-            Undo.RecordObjects(objects, L10n.Text("rename.undo"));
+            undoLabel = L10n.Text("rename.undo");
+            Undo.SetCurrentGroupName(undoLabel);
+            Undo.RecordObjects(objects, undoLabel);
             foreach (var row in fresh)
             {
                 row.obj.name = row.after;
