@@ -1,0 +1,6 @@
+{
+  "name": "Faey.RenameStudio.Tests",
+  "references": ["Faey.RenameStudio.Editor"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "includePlatforms": ["Editor"]
+}

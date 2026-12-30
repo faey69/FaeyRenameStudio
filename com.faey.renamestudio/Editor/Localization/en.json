@@ -1,0 +1,31 @@
+{
+  "entries": [
+    {"key":"rename.targets","value":"Targets"},
+    {"key":"rename.add","value":"Add GameObject"},
+    {"key":"rename.remove","value":"Remove"},
+    {"key":"rename.include","value":"Include target objects"},
+    {"key":"rename.children","value":"Include descendants"},
+    {"key":"rename.inactive","value":"Include inactive objects"},
+    {"key":"rename.settings","value":"Rename"},
+    {"key":"rename.prefix","value":"Prefix"},
+    {"key":"rename.suffix","value":"Suffix"},
+    {"key":"rename.replace","value":"Replace"},
+    {"key":"rename.find","value":"Find"},
+    {"key":"rename.with","value":"Replace With"},
+    {"key":"rename.hint","value":"Matches are case-sensitive. Leave Replace With empty to remove matches."},
+    {"key":"rename.preview","value":"Preview ({0})"},
+    {"key":"rename.empty","value":"No changes. Add a target and enter text that changes a name."},
+    {"key":"rename.animation","value":"Renaming can break animation paths. Animation clips will stay unchanged."},
+    {"key":"rename.duplicate","value":"Rows marked ! will share a name with another object under the same parent."},
+    {"key":"rename.blank","value":"(empty name)"},
+    {"key":"rename.stale","value":"The hierarchy changed. Review the refreshed preview before trying again."},
+    {"key":"rename.apply","value":"Rename ({0})"},
+    {"key":"rename.undo","value":"Rename GameObjects"},
+    {"key":"rename.done","value":"Renamed {0}. Unity Undo restores the previous names."},
+    {"key":"rename.previous","value":"Previous"},
+    {"key":"rename.next","value":"Next"},
+    {"key":"rename.drop.idle","value":"Add GameObjects"},
+    {"key":"rename.drop.ready","value":"Release to add GameObjects"},
+    {"key":"rename.drop.hint","value":"Drag one or more GameObjects from the Hierarchy."}
+  ]
+}

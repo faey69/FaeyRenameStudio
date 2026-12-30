@@ -1,0 +1,9 @@
+/Reports/
+/Temp/
+/Library/
+/Logs/
+*.zip
+*.unitypackage
+.vs/
+*.csproj
+*.sln

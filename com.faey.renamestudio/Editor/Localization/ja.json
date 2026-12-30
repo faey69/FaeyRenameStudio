@@ -1,0 +1,31 @@
+{
+  "entries": [
+    {"key":"rename.targets","value":"対象"},
+    {"key":"rename.add","value":"ゲームオブジェクトを追加"},
+    {"key":"rename.remove","value":"取り除く"},
+    {"key":"rename.include","value":"対象自身を含める"},
+    {"key":"rename.children","value":"すべての子孫を含める"},
+    {"key":"rename.inactive","value":"非アクティブなオブジェクトを含める"},
+    {"key":"rename.settings","value":"名前の変更"},
+    {"key":"rename.prefix","value":"接頭辞"},
+    {"key":"rename.suffix","value":"接尾辞"},
+    {"key":"rename.replace","value":"置換"},
+    {"key":"rename.find","value":"検索する文字列"},
+    {"key":"rename.with","value":"置換後の文字列"},
+    {"key":"rename.hint","value":"大文字と小文字を区別します。置換後の文字列を空にすると、一致した部分を削除します。"},
+    {"key":"rename.preview","value":"プレビュー（{0}）"},
+    {"key":"rename.empty","value":"変更はありません。対象を追加し、名前が変わるように文字列を入力してください。"},
+    {"key":"rename.animation","value":"名前を変更するとアニメーションの参照先が失われる場合があります。クリップは更新されません。"},
+    {"key":"rename.duplicate","value":"「!」の行は同じ階層の別のオブジェクトと同名になります。"},
+    {"key":"rename.blank","value":"（空の名前）"},
+    {"key":"rename.stale","value":"階層が変更されました。更新されたプレビューを確認してから再実行してください。"},
+    {"key":"rename.apply","value":"名前を変更（{0}）"},
+    {"key":"rename.undo","value":"ゲームオブジェクトの名前を変更"},
+    {"key":"rename.done","value":"{0} 件の名前を変更しました。Unity の「元に戻す」で復元できます。"},
+    {"key":"rename.previous","value":"前へ"},
+    {"key":"rename.next","value":"次へ"},
+    {"key":"rename.drop.idle","value":"ゲームオブジェクトを追加"},
+    {"key":"rename.drop.ready","value":"離してゲームオブジェクトを追加"},
+    {"key":"rename.drop.hint","value":"ヒエラルキーからゲームオブジェクトをドラッグしてください。"}
+  ]
+}
