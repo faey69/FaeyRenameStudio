@@ -235,7 +235,10 @@ namespace Faey.RenameStudio
                 if (!restored && !restoreRejected)
                 {
                     using var disabled = new EditorGUI.DisabledScope(EditorApplication.isPlayingOrWillChangePlaymode);
-                    if (GUILayout.Button(Content("rename.restore"), GUILayout.Width(116), GUILayout.Height(30)))
+                    var button = GUILayoutUtility.GetRect(116, 0, GUI.skin.button, GUILayout.ExpandWidth(false));
+                    button.y = status.rect.y;
+                    button.height = status.rect.height;
+                    if (GUI.Button(button, Content("rename.restore")))
                         RestoreBatch();
                 }
             }
